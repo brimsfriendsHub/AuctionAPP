@@ -1,0 +1,82 @@
+<div class="page" *ngIf="results">
+  <h1>{{ tournament?.name }} — Results</h1>
+  <p>
+    <span class="role-badge">{{ results.auction_mode === 'mini' ? 'Mini' : 'Mega' }} Auction</span>
+    <span class="status-badge" style="margin-left:8px" [ngClass]="results.is_final ? 'status-badge--completed' : 'status-badge--auction_in_progress'">
+      {{ results.is_final ? 'Final' : 'Live Standings (auction in progress)' }}
+    </span>
+  </p>
+
+  <div class="section">
+    <div class="table-scroll">
+      <table class="data-table" data-testid="results-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Team</th>
+            <th>Squad Size</th>
+            <th>Best XI Score</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let t of results.teams">
+            <tr [attr.data-testid]="'result-row-' + t.team_name">
+              <td>
+                <span *ngIf="t.rank && t.rank <= 3" class="rank-badge" [ngClass]="'rank-badge--' + t.rank" [title]="'Rank ' + t.rank">
+                  {{ t.rank === 1 ? '🥇' : t.rank === 2 ? '🥈' : '🥉' }}
+                </span>
+                <span *ngIf="!t.rank || t.rank > 3" style="font-weight:700; opacity:0.8; margin-left:4px">{{ t.rank ?? '—' }}</span>
+              </td>
+              <td>{{ t.team_name }}</td>
+              <td>{{ t.squad_size }}</td>
+              <td>{{ t.team_score | number }}</td>
+              <td>
+                <span class="status-badge" [ngClass]="t.disqualified ? 'status-badge--unsold' : 'status-badge--sold'">
+                  {{ t.disqualified ? 'Disqualified' : 'Qualified' }}
+                </span>
+                <span *ngIf="t.disqualification_reason" style="display:block; font-size:11.5px; color:var(--color-text-muted)">
+                  {{ t.disqualification_reason }}
+                </span>
+              </td>
+              <td>
+                <button type="button" (click)="toggleExpanded(t.team_id)" [attr.data-testid]="'toggle-best-xi-' + t.team_name">
+                  {{ expandedTeamId === t.team_id ? 'Hide Best XI' : 'Show Best XI' }}
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="expandedTeamId === t.team_id">
+              <td colspan="6">
+                <div class="table-scroll">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Photo</th>
+                        <th>Name</th>
+                        <th>Role</th>
+                        <th>Rating</th>
+                        <th>Sold Price</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let p of t.best_xi">
+                        <td><app-player-avatar [photoUrl]="null" [name]="p.name"></app-player-avatar></td>
+                        <td>{{ p.name }}</td>
+                        <td><span class="role-badge" [ngClass]="'role-badge--' + p.role">{{ p.role }}</span></td>
+                        <td>{{ p.rating ?? '—' }}</td>
+                        <td>{{ p.sold_price | number }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <a [routerLink]="['/admin', tournamentId]" data-testid="back-to-tournament">← Back to Tournament</a>
+</div>

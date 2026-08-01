@@ -1,0 +1,30 @@
+<header class="app-shell-header">
+  <div class="app-shell-brand">
+    <span class="app-shell-brand-mark">🏆</span>
+    <span>Auction<span style="opacity:.7"> App</span></span>
+  </div>
+
+  <nav class="app-shell-nav" *ngIf="auth.session as session">
+    <a routerLink="/tournaments" routerLinkActive="active">Tournaments</a>
+    <a *ngIf="session.role === 'admin'" routerLink="/admin/players" routerLinkActive="active"
+      data-testid="nav-players-link">Player Management</a>
+    <a *ngIf="session.role === 'team_owner' && session.teamId" [routerLink]="['/team', session.teamId]"
+      routerLinkActive="active">My Squad</a>
+    <a *ngIf="session.role === 'team_owner' && !session.teamId" routerLink="/join" routerLinkActive="active">Join a
+      Team</a>
+  </nav>
+
+  <div class="app-shell-user">
+    <ng-container *ngIf="auth.session as session; else guestLink">
+      <div class="app-shell-user-chip">
+        <span class="app-shell-avatar">{{ initials }}</span>
+        <span>{{ roleLabel }}</span>
+      </div>
+      <button type="button" data-testid="logout" (click)="logout()">Log Out</button>
+    </ng-container>
+    <ng-template #guestLink>
+      <a routerLink="/join" class="btn-guest-join" data-testid="guest-join-link">Join a Team</a>
+      <a routerLink="/login" class="btn-guest-login" data-testid="guest-login-link">Log In</a>
+    </ng-template>
+  </div>
+</header>

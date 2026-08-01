@@ -1,0 +1,96 @@
+<div class="page">
+  <h1>Tournaments</h1>
+
+  <!-- ADMIN: Create tournament inline form -->
+  <form class="inline-form" *ngIf="auth.session?.role === 'admin'" (ngSubmit)="createTournament()" style="margin-bottom:20px">
+    <input
+      type="text"
+      placeholder="Enter tournament name"
+      [(ngModel)]="newName"
+      (input)="nameError = false"
+      name="newName"
+      data-testid="new-tournament-name"
+      [class.input-error]="nameError"
+      required
+    />
+    <label>
+      Purse per team
+      <input type="number" [(ngModel)]="newPurse" name="newPurse" data-testid="new-tournament-purse" />
+    </label>
+    <label>
+      Auction Mode
+      <select [(ngModel)]="newAuctionMode" name="newAuctionMode" data-testid="new-tournament-mode">
+        <option value="mega">Mega</option>
+        <option value="mini">Mini</option>
+      </select>
+    </label>
+    <button type="submit" data-testid="create-tournament">Create Tournament</button>
+  </form>
+
+  <!-- Search & Filter Controls -->
+  <div class="section" style="padding:14px 18px; margin-bottom:16px">
+    <div class="inline-form" style="margin-bottom:0; gap:14px">
+      <input
+        type="text"
+        placeholder="🔍 Search tournaments..."
+        [(ngModel)]="searchTerm"
+        name="searchTerm"
+        data-testid="tournament-search-input"
+        style="flex:2 1 220px"
+      />
+      <select [(ngModel)]="statusFilter" name="statusFilter" data-testid="tournament-status-filter" style="flex:1 1 140px">
+        <option value="all">All Statuses</option>
+        <option value="draft">Draft</option>
+        <option value="auction_in_progress">Auction in Progress</option>
+        <option value="completed">Completed</option>
+      </select>
+      <select [(ngModel)]="modeFilter" name="modeFilter" data-testid="tournament-mode-filter" style="flex:1 1 130px">
+        <option value="all">All Modes</option>
+        <option value="mega">Mega Mode</option>
+        <option value="mini">Mini Mode</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-scroll">
+    <table class="data-table" data-testid="tournament-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Status</th>
+          <th>Mode</th>
+          <th>Purse / Team</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let t of filteredTournaments" (click)="open(t)" class="clickable-row" [attr.data-testid]="'tournament-row-' + t.name">
+          <td style="font-weight:700">{{ t.name }}</td>
+          <td><span class="status-badge" [ngClass]="'status-badge--' + t.status">{{ t.status }}</span></td>
+          <td><span class="role-badge">{{ t.auction_mode === 'mini' ? 'Mini' : 'Mega' }}</span></td>
+          <td>{{ t.purse_per_team | number }}</td>
+          <td style="display:flex; align-items:center; gap:10px">
+            <a *ngIf="auth.session?.role === 'admin'" [routerLink]="['/admin', t.id]" style="font-weight:700">Manage →</a>
+            <a *ngIf="auth.session?.role !== 'admin'" [routerLink]="['/join']" [queryParams]="{ tournament_id: t.id }" style="font-weight:700; color:var(--color-accent)">Join Team →</a>
+            <button
+              *ngIf="auth.session?.role === 'admin'"
+              type="button"
+              style="height:30px; padding:0 10px; font-size:12px; background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3)"
+              [disabled]="!canDelete(t)"
+              [title]="canDelete(t) ? 'Delete tournament' : 'Only tournaments that have not started or have completed can be deleted'"
+              (click)="deleteTournament(t, $event)"
+              [attr.data-testid]="'delete-tournament-' + t.name"
+            >
+              Delete
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="!filteredTournaments.length">
+          <td colspan="5" style="text-align:center; padding:24px; color:var(--color-text-muted)">
+            No tournaments found matching search or filter criteria.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -1,0 +1,13 @@
+<div class="toast-host" aria-live="polite" aria-atomic="false">
+  <div
+    *ngFor="let t of toasts$ | async; trackBy: trackById"
+    class="toast"
+    [ngClass]="'toast--' + t.type"
+    (click)="dismiss(t.id)"
+    role="alert"
+  >
+    <span class="toast-icon">{{ iconFor(t.type) }}</span>
+    <span class="toast-msg">{{ t.message }}</span>
+    <button class="toast-close" (click)="dismiss(t.id)" aria-label="Dismiss">✕</button>
+  </div>
+</div>

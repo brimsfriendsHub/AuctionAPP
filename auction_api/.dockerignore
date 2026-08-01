@@ -1,0 +1,7 @@
+app/app_data
+app/media
+venv
+__pycache__
+*.pyc
+tests
+.pytest_cache

@@ -1,0 +1,103 @@
+<div class="deck-container" *ngIf="player">
+  <!-- Stacked Back Cards (Visual Deck Effect matching screenshot) -->
+  <div
+    class="deck-card deck-card--back deck-card--back-2"
+    *ngIf="nextPlayers.length > 1"
+  >
+    <div class="deck-card-inner">
+      <div class="card-header">
+        <span class="card-brand">{{ tournamentName }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="deck-card deck-card--back deck-card--back-1"
+    *ngIf="nextPlayers.length > 0"
+  >
+    <div class="deck-card-inner">
+      <div class="card-header">
+        <span class="card-tagline">{{ nextPlayers[0].role }}</span>
+        <span class="card-brand">{{ tournamentName }}</span>
+      </div>
+      <div class="card-preview-name">{{ nextPlayers[0].name }}</div>
+    </div>
+  </div>
+
+  <!-- Front Active Player Trading Card -->
+  <div
+    class="deck-card deck-card--front"
+    [class.card-slide-out]="isAnimatingNext"
+    [class.is-sold]="status === 'sold'"
+    [class.is-unsold]="status === 'unsold'"
+    data-testid="trading-card-front"
+  >
+    <!-- Background Ambient Glow -->
+    <div class="card-ambient-glow"></div>
+
+    <!-- Header Row -->
+    <div class="card-header">
+      <span class="specialty-pill" data-testid="card-specialty-tag">{{ roleTagline }}</span>
+      <span class="card-brand" data-testid="card-tournament-tag">{{ tournamentName }}</span>
+    </div>
+
+    <!-- Player Image / Cutout Area -->
+    <div class="card-photo-container">
+      <img
+        *ngIf="player.photo_url"
+        [src]="player.photo_url"
+        [alt]="player.name"
+        class="card-photo-img"
+        data-testid="card-player-photo"
+      />
+      <div *ngIf="!player.photo_url" class="card-photo-fallback">
+        <app-player-avatar [photoUrl]="null" [name]="player.name" [large]="true"></app-player-avatar>
+      </div>
+    </div>
+
+    <!-- Bottom Player Info Overlay -->
+    <div class="card-footer">
+      <h2 class="player-name" data-testid="card-player-name">{{ player.name }}</h2>
+      <div class="player-sub">
+        <span class="player-role">{{ player.role }}</span>
+        <span class="dot-separator">•</span>
+        <span class="player-base-price">BASE: {{ player.base_price | number }}</span>
+      </div>
+    </div>
+
+    <!-- STAMP ANIMATION OVERLAY (SOLD / UNSOLD) -->
+    <div
+      *ngIf="status === 'sold'"
+      class="stamp-overlay stamp-sold"
+      data-testid="stamp-sold"
+    >
+      <div class="stamp-inner">
+        <span class="stamp-title">SOLD</span>
+        <span class="stamp-details" *ngIf="soldToTeamName">to {{ soldToTeamName }}</span>
+        <span class="stamp-price" *ngIf="soldPrice">{{ soldPrice | number }}</span>
+      </div>
+    </div>
+
+    <div
+      *ngIf="status === 'unsold'"
+      class="stamp-overlay stamp-unsold"
+      data-testid="stamp-unsold"
+    >
+      <div class="stamp-inner">
+        <span class="stamp-title">UNSOLD</span>
+      </div>
+    </div>
+
+    <!-- CELEBRATION CONFETTI OVERLAY (ON SOLD) -->
+    <div *ngIf="status === 'sold'" class="celebration-particles">
+      <div class="confetti c1"></div>
+      <div class="confetti c2"></div>
+      <div class="confetti c3"></div>
+      <div class="confetti c4"></div>
+      <div class="confetti c5"></div>
+      <div class="confetti c6"></div>
+      <div class="confetti c7"></div>
+      <div class="confetti c8"></div>
+    </div>
+  </div>
+</div>

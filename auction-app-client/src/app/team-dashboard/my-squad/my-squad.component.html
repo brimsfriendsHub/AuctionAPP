@@ -1,0 +1,50 @@
+<div class="page" *ngIf="squad">
+  <h1>{{ squad.team_name }} — {{ isOwnTeam ? 'My Squad' : 'Squad' }}</h1>
+
+  <div class="stat-row">
+    <div class="stat-tile">
+      <div class="stat-tile-label">Purse Total</div>
+      <div class="stat-tile-value" data-testid="squad-purse-total">{{ squad.purse_total | number }}</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-tile-label">Purse Spent</div>
+      <div class="stat-tile-value" data-testid="squad-purse-spent">{{ squad.purse_spent | number }}</div>
+    </div>
+    <div class="stat-tile stat-tile--accent">
+      <div class="stat-tile-label">Purse Remaining</div>
+      <div class="stat-tile-value" data-testid="squad-purse-remaining">{{ squad.purse_remaining | number }}</div>
+    </div>
+    <div class="stat-tile stat-tile--success">
+      <div class="stat-tile-label">Players</div>
+      <div class="stat-tile-value" data-testid="squad-player-count">{{ squad.player_count }}</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Squad Roster</h2>
+    <div class="table-scroll">
+      <table class="data-table" data-testid="squad-table">
+        <thead>
+          <tr>
+            <th>Photo</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Base Price</th>
+            <th>Sold Price</th>
+            <th>Rating</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of squad.players" [attr.data-testid]="'squad-player-' + p.name">
+            <td><app-player-avatar [photoUrl]="p.photo_url" [name]="p.name"></app-player-avatar></td>
+            <td>{{ p.name }}</td>
+            <td><span class="role-badge" [ngClass]="'role-badge--' + p.role">{{ p.role }}</span></td>
+            <td>{{ p.base_price | number }}</td>
+            <td>{{ p.sold_price | number }}</td>
+            <td>{{ p.rating !== null ? p.rating : 'Hidden until auction completes' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,26 @@
+# --- Backend (auction_api) ---
+auction_api/venv/
+auction_api/.pytest_cache/
+auction_api/backend.log
+auction_api/live_demo_5teams.json
+__pycache__/
+*.pyc
+
+# Runtime data & uploaded media (auto-created on startup, see json_repository.py)
+auction_api/app/app_data/*.json
+auction_api/app/media/players/*
+!auction_api/app/media/players/.gitkeep
+
+# Real secrets / deploy artifacts - never commit
+backend.env
+auction_api/deploy/
+
+# --- Frontend (auction-app-client) ---
+auction-app-client/node_modules/
+auction-app-client/dist/
+auction-app-client/.angular/
+auction-app-client/frontend.log
+
+# --- OS ---
+.DS_Store
+Thumbs.db

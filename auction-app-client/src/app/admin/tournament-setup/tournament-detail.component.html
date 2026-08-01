@@ -1,0 +1,207 @@
+<div class="page" *ngIf="tournament && rulesForm">
+  <h1>{{ tournament.name }}</h1>
+  <p>
+    Status:
+    <span class="status-badge" [ngClass]="'status-badge--' + tournament.status" data-testid="tournament-status">{{ tournament.status }}</span>
+    <span class="role-badge" style="margin-left:8px" data-testid="tournament-mode">{{ tournament.auction_mode === 'mini' ? 'Mini' : 'Mega' }} Auction</span>
+    <a [routerLink]="['/results', tournamentId]" style="margin-left:12px" data-testid="view-results-link">View Results →</a>
+  </p>
+
+  <div class="section">
+    <h2>Rules</h2>
+    <div class="rules-form">
+      <label>Purse per team <input type="number" [(ngModel)]="rulesForm.purse_per_team" name="purse" data-testid="rules-purse" /></label>
+      <label>Squad size max <input type="number" [(ngModel)]="rulesForm.squad_size_max" name="squadMax" data-testid="rules-squad-max" /></label>
+      <label>Squad size min <input type="number" [(ngModel)]="rulesForm.squad_size_min" name="squadMin" data-testid="rules-squad-min" /></label>
+      <label>Main XI <input type="number" [(ngModel)]="rulesForm.main_xi" name="mainXi" /></label>
+      <label>Substitutes <input type="number" [(ngModel)]="rulesForm.substitutes" name="subs" /></label>
+      <label>Timer seconds <input type="number" [(ngModel)]="rulesForm.timer_seconds" name="timerSeconds" data-testid="rules-timer-seconds" /></label>
+      <label>Anti-snipe seconds <input type="number" [(ngModel)]="rulesForm.anti_snipe_seconds" name="antiSnipe" /></label>
+
+      <ng-container *ngIf="tournament.auction_mode === 'mini'">
+        <p style="flex-basis:100%; margin: 4px 0 0; font-size:12.5px; color:var(--color-text-muted)">
+          Minimum role counts a squad must meet to qualify for final ranking (Mini mode only):
+        </p>
+        <label *ngFor="let r of roles">
+          Min {{ r }}
+          <input
+            type="number"
+            min="0"
+            [(ngModel)]="rulesForm.min_role_counts[r]"
+            [name]="'minRole' + r"
+            [attr.data-testid]="'rules-min-role-' + r"
+          />
+        </label>
+      </ng-container>
+    </div>
+
+    <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--color-border)">
+      <div style="display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px">
+        <div style="display:flex; align-items:baseline; gap:10px">
+          <h3 style="margin:0">Categories</h3>
+          <span style="font-size:12px; color:var(--color-text-muted)" data-testid="category-count-status">
+            {{ totalCategoryCount }} of {{ maxCategories }} (min {{ minCategories }})
+          </span>
+        </div>
+        <button
+          type="button"
+          (click)="addDraftRow()"
+          data-testid="add-category-row"
+          [disabled]="atCategoryLimit || tournament.status !== 'draft' || savingRules"
+          style="height:32px; padding:0 14px; font-size:13px"
+        >
+          + Add Category
+        </button>
+      </div>
+      <p *ngIf="atCategoryLimit" data-testid="category-limit-message" style="font-size:12px; color:var(--color-text-muted); margin:0 0 10px">
+        Maximum of {{ maxCategories }} categories reached — delete an unused one to add another.
+      </p>
+
+      <div class="table-scroll" *ngIf="categories.length || draftRows.length">
+        <table class="data-table" data-testid="category-table" style="font-size:13px">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Base Price</th>
+              <th>Max in Squad</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- existing (persisted) categories — name/base price/max are all live-editable;
+                 nothing is sent to the server until Save Rules is clicked -->
+            <tr *ngFor="let c of categories" [attr.data-testid]="'category-' + c.name">
+              <td>
+                <input type="text" [(ngModel)]="c.name" [name]="'catName' + c.id" [attr.data-testid]="'category-name-' + c.name" [disabled]="savingRules" required />
+              </td>
+              <td>
+                <input type="number" min="0.01" step="0.01" [(ngModel)]="c.base_price" [name]="'catPrice' + c.id" [attr.data-testid]="'category-price-' + c.name" [disabled]="savingRules" required />
+              </td>
+              <td>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  [ngModel]="rulesForm.category_max_counts[c.id]"
+                  (ngModelChange)="roundExistingMaxCount($event, c.id)"
+                  [name]="'catMax' + c.id"
+                  [attr.data-testid]="'rules-category-max-' + c.name"
+                  [disabled]="savingRules"
+                  style="width:80px; padding:6px 8px"
+                  required
+                />
+              </td>
+              <td>
+                <button
+                  type="button"
+                  style="height:28px; padding:0 10px; font-size:12px; background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3)"
+                  [disabled]="belowCategoryMinimum || savingRules"
+                  [title]="belowCategoryMinimum ? ('A tournament must have at least ' + minCategories + ' categories') : ''"
+                  (click)="deleteCategory(c)"
+                  [attr.data-testid]="'delete-category-' + c.name"
+                >
+                  Delete
+                </button>
+              </td>
+            </tr>
+
+            <!-- draft (unsaved) rows — persisted only when Save Rules is clicked -->
+            <tr *ngFor="let row of draftRows; trackBy: trackByTempId" data-testid="category-draft-row">
+              <td><input type="text" placeholder="Category name" [(ngModel)]="row.name" [name]="'draftName' + row.tempId" data-testid="draft-category-name" required /></td>
+              <td><input type="number" min="0.01" step="0.01" placeholder="Base price *" [(ngModel)]="row.base_price" [name]="'draftPrice' + row.tempId" data-testid="draft-category-base-price" required /></td>
+              <td>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="Max *"
+                  [ngModel]="draftMaxCounts[row.tempId]"
+                  (ngModelChange)="roundDraftMaxCount($event, row.tempId)"
+                  [name]="'draftMax' + row.tempId"
+                  data-testid="draft-category-max"
+                  style="width:80px; padding:6px 8px"
+                  required
+                />
+              </td>
+              <td>
+                <button
+                  type="button"
+                  style="height:28px; padding:0 10px; font-size:12px; background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3)"
+                  [disabled]="savingRules"
+                  (click)="removeDraftRow(row.tempId)"
+                  data-testid="remove-draft-category"
+                >
+                  Remove
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="font-size:12px; margin:8px 0 0" [class.error]="categoryMaxSumMismatch" data-testid="category-max-total">
+          Max in Squad total: {{ categoryMaxSum }} / {{ rulesForm.squad_size_max }} (must be equal)
+        </p>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      (click)="saveRules()"
+      data-testid="save-rules"
+      [disabled]="tournament.status !== 'draft' || savingRules"
+      style="margin-top:16px"
+    >
+      {{ savingRules ? 'Saving…' : 'Save Rules' }}
+    </button>
+    <p *ngIf="rulesMessage" data-testid="rules-message">{{ rulesMessage }}</p>
+    <p *ngIf="tournament.status !== 'draft'">Rules are read-only once the auction has started.</p>
+  </div>
+
+  <div style="margin-bottom: 16px">
+    <app-team-management [tournamentId]="tournamentId"></app-team-management>
+  </div>
+
+  <div class="section" style="padding: 22px 24px">
+    <h2>Auction Queue</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px">
+      <p style="color:var(--color-text-muted); font-size:13.5px; margin:0">
+        Select players to queue for the auction. Starting the auction itself happens from the Auction Lobby, once teams have joined.
+      </p>
+      <label *ngIf="availablePlayers.length" style="cursor:pointer; display:flex; align-items:center; gap:8px; font-weight:700; font-size:13.5px; background:var(--color-surface-muted); padding:6px 12px; border-radius:var(--radius-pill); border:1px solid var(--color-border)" data-testid="select-all-queue-wrapper">
+        <input
+          type="checkbox"
+          style="width:16px; height:16px; cursor:pointer"
+          [checked]="isAllQueueSelected()"
+          (change)="toggleSelectAllQueue($any($event.target).checked)"
+          data-testid="select-all-queue-checkbox"
+        />
+        <span>Select All ({{ queuePlayerIds.size }}/{{ availablePlayers.length }} queued)</span>
+      </label>
+    </div>
+
+    <ul class="chip-list" data-testid="queue-player-list" style="margin-bottom: 20px; gap: 10px">
+      <li *ngFor="let p of availablePlayers" style="background:var(--color-surface-muted); border:1px solid var(--color-border); padding:8px 14px; border-radius:var(--radius-pill); transition:all 0.15s ease">
+        <label style="cursor:pointer; display:flex; align-items:center; gap:8px; font-weight:600; color:var(--color-text)">
+          <input
+            type="checkbox"
+            style="width:16px; height:16px; cursor:pointer"
+            [checked]="isPlayerQueued(p.id)"
+            [attr.data-testid]="'queue-check-' + p.name"
+            (change)="toggleQueuePlayer(p.id, $any($event.target).checked)"
+          />
+          {{ p.name }}
+        </label>
+      </li>
+      <li *ngIf="!availablePlayers.length" style="color:var(--color-text-muted); font-size:13px">
+        No available players found to queue.
+      </li>
+    </ul>
+    <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap">
+      <button (click)="saveQueueAndGoToLobby()" data-testid="save-queue" style="padding:12px 24px; font-size:14.5px">
+        Save Queue &amp; Go to Lobby
+      </button>
+      <a [routerLink]="['/admin', tournamentId, 'control']" data-testid="go-to-control" style="font-weight:700; font-size:14px; padding:10px 16px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:rgba(255,255,255,0.04)">
+        Go to Auction Lobby →
+      </a>
+    </div>
+  </div>
+</div>

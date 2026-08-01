@@ -1,0 +1,201 @@
+<div class="page" *ngIf="tournament && state">
+  <div style="margin-bottom: 12px">
+    <a [routerLink]="['/admin', tournamentId]" class="link-button" data-testid="back-to-tournament" style="display:inline-flex; align-items:center; gap:6px; font-size:13.5px; font-weight:700">
+      ← Back to Tournament
+    </a>
+  </div>
+  <h1>
+    {{ tournament.status === 'completed' ? 'Auction Complete' : tournament.status === 'auction_in_progress' ? 'Auction Control' : 'Auction Lobby' }}
+  </h1>
+
+  <!-- LOBBY: not started yet -->
+  <div *ngIf="tournament.status !== 'auction_in_progress' && tournament.status !== 'completed'">
+    <!-- Queue preview deck + lobby side by side -->
+    <div
+      [style.display]="upcomingQueuePlayers.length > 0 ? 'grid' : 'block'"
+      style="grid-template-columns:auto 1fr; gap:24px; align-items:start; margin-bottom:20px"
+    >
+
+      <!-- Queued Player Stack Preview — only shown when queue has players -->
+      <div *ngIf="upcomingQueuePlayers.length > 0" style="min-width:240px; max-width:300px">
+        <h2 style="margin-bottom:12px; font-size:14px; letter-spacing:0.05em; text-transform:uppercase; color:var(--color-text-muted)">
+          {{ upcomingQueuePlayers.length }} Players Queued
+        </h2>
+        <app-player-card-deck
+          [player]="upcomingQueuePlayers[0]"
+          [nextPlayers]="upcomingQueuePlayers.slice(1)"
+          [tournamentName]="tournament.name"
+        ></app-player-card-deck>
+      </div>
+
+      <div class="section">
+        <h2>Waiting to Start</h2>
+        <p data-testid="lobby-presence-summary">{{ connectedCount }} of {{ teams.length }} team(s) connected</p>
+        <div class="table-scroll">
+          <table class="data-table" data-testid="lobby-team-table">
+            <thead>
+              <tr>
+                <th>Team</th>
+                <th>Presence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let t of teams" [attr.data-testid]="'lobby-team-' + t.name">
+                <td>{{ t.name }}</td>
+                <td>
+                  <span class="status-badge" [ngClass]="isTeamOnline(t.id) ? 'status-badge--sold' : 'status-badge--unsold'">
+                    {{ isTeamOnline(t.id) ? 'Online' : 'Offline' }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:16px; display:flex; gap:12px; flex-wrap:wrap; align-items:center">
+          <button (click)="startAuction()" [disabled]="startingAuction || !state.player_queue.length" data-testid="start-auction">
+            {{ startingAuction ? 'Starting…' : '🏁 Start Auction' }}
+          </button>
+          <p *ngIf="!state.player_queue.length" style="font-size:12.5px; color:var(--color-text-muted); margin:0">
+            Save an auction queue on the tournament page before starting.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE: auction in progress -->
+  <ng-container *ngIf="tournament.status === 'auction_in_progress'">
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap">
+      <p style="margin:0">
+        Round: <strong data-testid="control-round">{{ state.round_number }}</strong> —
+        <span class="status-badge" [ngClass]="'status-badge--' + state.status" data-testid="control-status">{{ state.status }}</span>
+      </p>
+      <button (click)="endAuction()" [disabled]="endingAuction" data-testid="end-auction">
+        {{ endingAuction ? 'Ending…' : 'End Auction' }}
+      </button>
+    </div>
+
+    <!-- Main live layout: card deck + controls side by side -->
+    <!-- Card deck column only shown when there is a current player OR players remain in queue -->
+    <div
+      [style.display]="(currentPlayer || upcomingQueuePlayers.length > 0) ? 'grid' : 'block'"
+      style="grid-template-columns:auto 1fr; gap:24px; align-items:start; margin-bottom:20px"
+    >
+
+      <!-- Player Card Deck Column — only rendered when there's something to show -->
+      <div *ngIf="currentPlayer || upcomingQueuePlayers.length > 0" style="min-width:240px; max-width:320px">
+        <!-- Active player on the block -->
+        <div *ngIf="currentPlayer as player" [@cardInOut]>
+          <div style="margin-bottom:12px; display:flex; align-items:center; gap:8px">
+            <span class="block-card-live">LIVE</span>
+            <span style="font-size:12px; font-weight:700; color:var(--color-text-muted)">ON THE BLOCK</span>
+          </div>
+          <app-player-card-deck
+            [player]="player"
+            [nextPlayers]="upcomingQueuePlayers"
+            [tournamentName]="tournament.name"
+            [currentHighestBid]="state.current_highest_bid"
+            [highestBidderTeamName]="teamName(state.current_highest_team_id)"
+            [status]="cardStatus"
+            [soldPrice]="lastSoldPrice"
+            [soldToTeamName]="lastSoldTeamName"
+            [isAnimatingNext]="isAnimatingNext"
+          ></app-player-card-deck>
+        </div>
+
+        <!-- Queue deck preview — only when no player is on the block but queue has players -->
+        <div *ngIf="!currentPlayer && upcomingQueuePlayers.length > 0">
+          <p style="font-size:12px; font-weight:700; color:var(--color-text-muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.06em">
+            {{ upcomingQueuePlayers.length }} Players in Queue
+          </p>
+          <app-player-card-deck
+            [player]="upcomingQueuePlayers[0]"
+            [nextPlayers]="upcomingQueuePlayers.slice(1)"
+            [tournamentName]="tournament.name"
+          ></app-player-card-deck>
+        </div>
+      </div>
+
+      <!-- Auction Controls Column -->
+      <div>
+        <!-- Player on block stats + controls -->
+        <div class="block-card" *ngIf="currentPlayer as player">
+          <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px">
+            <div>
+              <p class="block-card-blurb" data-testid="control-player-blurb" style="margin:0 0 6px 0">{{ blurb(player) }}</p>
+            </div>
+          </div>
+
+          <div class="block-card-stats">
+            <div class="block-stat">
+              <div class="block-stat-label">Base Price</div>
+              <div class="block-stat-value">{{ player.base_price | number }}</div>
+            </div>
+            <div class="block-stat block-stat--accent">
+              <div class="block-stat-label">Highest Bid</div>
+              <div class="block-stat-value" data-testid="control-highest-bid">
+                {{ state.current_highest_bid | number }}
+                <span class="block-stat-sub">{{ teamName(state.current_highest_team_id) || 'no bids yet' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <ul class="bid-log" *ngIf="bidLog.length">
+            <li *ngFor="let b of bidLog"><span class="bid-log-team">{{ b.teamName }}</span><span>{{ b.amount | number }}</span></li>
+          </ul>
+
+          <div class="block-card-actions">
+            <button (click)="pauseTimer()" data-testid="pause-timer">Pause</button>
+            <button (click)="resumeTimer()" data-testid="resume-timer">Resume</button>
+            <button (click)="forceResolve()" data-testid="force-resolve">Force Resolve</button>
+          </div>
+        </div>
+
+        <!-- No player on block controls -->
+        <div class="section" *ngIf="!currentPlayer">
+          <h2>No Player on the Block</h2>
+          <p>Queue remaining: {{ state.player_queue.length }} — Unsold pool: {{ state.unsold_pool.length }}</p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap">
+            <button (click)="presentPlayer()" [disabled]="!state.player_queue.length" data-testid="present-player">
+              Present Next Player
+            </button>
+            <button
+              (click)="startNextRound()"
+              [disabled]="state.player_queue.length > 0 || !state.unsold_pool.length"
+              data-testid="start-next-round"
+            >
+              Start Next Round
+            </button>
+          </div>
+        </div>
+
+        <!-- Teams table -->
+        <div class="section" style="margin-top:16px">
+          <h2>Teams</h2>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Team</th>
+                  <th>Squad Size</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let t of teams" [attr.data-testid]="'control-team-' + t.name">
+                  <td><a [routerLink]="['/team', t.id]">{{ t.name }}</a></td>
+                  <td>{{ t.player_ids.length }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- COMPLETED -->
+  <div class="section" *ngIf="tournament.status === 'completed'">
+    <h2>Auction Complete</h2>
+    <a [routerLink]="['/results', tournamentId]" data-testid="view-results-link">View Full Results →</a>
+  </div>
+</div>

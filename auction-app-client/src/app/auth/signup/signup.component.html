@@ -1,0 +1,40 @@
+<div class="login-page">
+  <form class="login-card" (ngSubmit)="submit()">
+    <h1>Create Account</h1>
+    <p style="font-size:13px; color:var(--color-text-muted); margin-top:-8px">
+      Sign up first, then redeem your tournament's join code to attach your team.
+    </p>
+    <label>
+      Email
+      <input type="email" name="email" [(ngModel)]="email" data-testid="signup-email" required />
+    </label>
+    <label>
+      Password
+      <div class="password-input-wrapper">
+        <input
+          [type]="showPassword ? 'text' : 'password'"
+          name="password"
+          [(ngModel)]="password"
+          data-testid="signup-password"
+          required
+        />
+        <button
+          type="button"
+          class="toggle-password-btn"
+          (click)="togglePassword()"
+          [title]="showPassword ? 'Hide password' : 'Show password'"
+          data-testid="toggle-signup-password"
+        >
+          {{ showPassword ? '🙈' : '👁️' }}
+        </button>
+      </div>
+    </label>
+    <button type="submit" data-testid="signup-submit" [disabled]="submitting">
+      {{ submitting ? 'Creating…' : 'Create Account' }}
+    </button>
+    <p class="error" *ngIf="errorMessage" data-testid="signup-error">{{ errorMessage }}</p>
+    <p style="font-size:13px; text-align:center; margin-top:4px">
+      Already have an account? <a routerLink="/login">Log in</a>
+    </p>
+  </form>
+</div>

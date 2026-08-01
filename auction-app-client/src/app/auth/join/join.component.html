@@ -1,0 +1,117 @@
+<div class="login-page">
+  <form class="login-card" *ngIf="canJoinAuthenticated" (ngSubmit)="submitAuthenticated()">
+    <div style="text-align:center; margin-bottom:8px">
+      <div class="app-shell-brand-mark" style="width:44px; height:44px; font-size:22px; margin:0 auto 10px; border-radius:12px">🎟️</div>
+      <h1 style="font-size:1.5rem; color:var(--color-text)">Join Team Auction</h1>
+      <p style="font-size:13px; color:var(--color-text-muted); margin:0">
+        You're logged in — enter the 6-character join code from your tournament admin.
+      </p>
+    </div>
+
+    <label>
+      Team Join Code
+      <input
+        type="text"
+        name="joinCode"
+        [(ngModel)]="joinCode"
+        data-testid="join-code"
+        placeholder="e.g. 7LFLN4"
+        style="text-transform:uppercase; letter-spacing:0.15em; font-weight:800; font-size:1.1rem; text-align:center; padding:12px"
+        maxlength="6"
+        required
+      />
+    </label>
+
+    <button type="submit" data-testid="join-submit-authenticated" [disabled]="submitting">
+      {{ submitting ? 'Joining Arena…' : 'Participate in Auction →' }}
+    </button>
+    <p class="error" *ngIf="errorMessage" data-testid="join-error">{{ errorMessage }}</p>
+  </form>
+
+  <div class="login-card" *ngIf="isAdminBlocked">
+    <div style="text-align:center">
+      <div class="app-shell-brand-mark" style="width:44px; height:44px; font-size:22px; margin:0 auto 10px; border-radius:12px">🛡️</div>
+      <h1 style="font-size:1.4rem">Admin Account</h1>
+      <p style="font-size:13.5px; color:var(--color-text-muted)">Admin accounts manage tournaments directly. Create or manage teams from the Tournaments dashboard.</p>
+      <a routerLink="/tournaments" style="font-weight:700; display:inline-block; margin-top:12px">Go to Tournaments Dashboard →</a>
+    </div>
+  </div>
+
+  <div class="login-card" *ngIf="alreadyLinkedTeamId as teamId">
+    <div style="text-align:center">
+      <div class="app-shell-brand-mark" style="width:44px; height:44px; font-size:22px; margin:0 auto 10px; border-radius:12px">⚡</div>
+      <h1 style="font-size:1.4rem">Team Linked</h1>
+      <p style="font-size:13.5px; color:var(--color-text-muted)">
+        Your account is already linked to a team in this auction.
+      </p>
+      <a
+        *ngIf="isAuctionLive && linkedTournamentId as tId"
+        [routerLink]="['/auction', tId]"
+        data-testid="join-enter-auction-room"
+        class="enter-auction-btn enter-auction-btn--live"
+        style="margin-top:14px"
+        >Enter Auction Room</a
+      >
+      <div>
+        <a [routerLink]="['/team', teamId]" style="font-weight:700; display:inline-block; margin-top:12px">View Your Squad →</a>
+      </div>
+    </div>
+  </div>
+
+  <form class="login-card" *ngIf="showAnonymousForm" (ngSubmit)="submitNewAccount()">
+    <div style="text-align:center; margin-bottom:8px">
+      <div class="app-shell-brand-mark" style="width:44px; height:44px; font-size:22px; margin:0 auto 10px; border-radius:12px">✨</div>
+      <h1 style="font-size:1.5rem">Join Team &amp; Register</h1>
+      <p style="font-size:13px; color:var(--color-text-muted); margin:0">
+        Enter your invitation join code and pick your credentials to create your account and join in one step.
+      </p>
+    </div>
+
+    <label>
+      Join Code
+      <input
+        type="text"
+        name="joinCode"
+        [(ngModel)]="joinCode"
+        data-testid="join-code"
+        placeholder="e.g. 7LFLN4"
+        style="text-transform:uppercase; letter-spacing:0.15em; font-weight:800; font-size:1.1rem; text-align:center; padding:12px"
+        maxlength="6"
+        required
+      />
+    </label>
+    <label>
+      Email Address
+      <input type="email" name="email" [(ngModel)]="email" data-testid="join-email" placeholder="you@example.com" required />
+    </label>
+    <label>
+      Create Password
+      <div class="password-input-wrapper">
+        <input
+          [type]="showPassword ? 'text' : 'password'"
+          name="password"
+          [(ngModel)]="password"
+          data-testid="join-password"
+          placeholder="••••••••"
+          required
+        />
+        <button
+          type="button"
+          class="toggle-password-btn"
+          (click)="togglePassword()"
+          [title]="showPassword ? 'Hide password' : 'Show password'"
+          data-testid="toggle-join-password"
+        >
+          {{ showPassword ? '🙈' : '👁️' }}
+        </button>
+      </div>
+    </label>
+    <button type="submit" data-testid="join-submit" [disabled]="submitting" style="padding:12px; font-size:15px; margin-top:6px">
+      {{ submitting ? 'Creating & Joining…' : 'Create Account & Join Arena →' }}
+    </button>
+    <p class="error" *ngIf="errorMessage" data-testid="join-error">{{ errorMessage }}</p>
+    <p style="font-size:13px; text-align:center; margin-top:6px; color:var(--color-text-muted)">
+      Already have an account? <a routerLink="/login">Log in first</a>, then redeem your code.
+    </p>
+  </form>
+</div>

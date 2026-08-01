@@ -1,0 +1,228 @@
+<div class="page" *ngIf="tournament && state">
+  <ng-container *ngIf="tournament.status === 'auction_in_progress'; else notLive">
+    <h1>Live Auction — Round {{ state.round_number }}</h1>
+
+    <div class="block-card" *ngIf="currentPlayer as player; else waitingForNext" [@cardInOut]>
+      <span class="block-card-live">LIVE</span>
+
+      <div class="auction-block-layout">
+        <div>
+          <app-player-card-deck
+            [player]="player"
+            [nextPlayers]="upcomingQueuePlayers"
+            [tournamentName]="tournament.name"
+            [currentHighestBid]="state.current_highest_bid"
+            [highestBidderTeamName]="teamName(state.current_highest_team_id)"
+          ></app-player-card-deck>
+        </div>
+
+        <div>
+          <p class="block-card-blurb" data-testid="auction-player-blurb" style="margin:0 0 12px 0">{{ blurb(player) }}</p>
+
+          <div class="block-card-stats">
+            <div class="block-stat">
+              <div class="block-stat-label">Base Price</div>
+              <div class="block-stat-value">{{ player.base_price | number }}</div>
+            </div>
+            <div class="block-stat block-stat--accent">
+              <div class="block-stat-label">Highest Bid</div>
+              <div class="block-stat-value" data-testid="auction-highest-bid">
+                {{ (state.current_highest_bid > 0 ? state.current_highest_bid : player.base_price) | number }}
+                <span class="block-stat-sub" *ngIf="state.current_highest_team_id">by {{ teamName(state.current_highest_team_id) }}</span>
+                <span class="block-stat-sub" *ngIf="!state.current_highest_team_id">Base Price</span>
+              </div>
+            </div>
+            <div class="block-stat">
+              <div class="block-stat-label">Time Left</div>
+              <div
+                class="block-card-timer"
+                [class.block-card-timer--critical]="secondsRemaining <= 10 && state.status !== 'paused'"
+                data-testid="auction-timer"
+              >
+                {{ secondsRemaining }}s
+                <span *ngIf="state.status === 'paused'" data-testid="auction-paused-badge" style="display:block; font-size:11px; font-weight:700; letter-spacing:0.05em; color:var(--color-text-muted)">PAUSED</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action CTA Button: exact next incremented bid, gated by purse, squad size max, and category max -->
+          <button
+            (click)="placeBid()"
+            [disabled]="state.current_highest_team_id === myTeamId || squadFullForMyTeam || categoryFullForMyTeam || !canAffordNextBid || state.status === 'paused'"
+            data-testid="place-bid"
+            class="block-card-cta"
+            style="padding:14px; font-size:16px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px"
+          >
+            <ng-container *ngIf="state.current_highest_team_id === myTeamId">
+              🏆 You are Currently the Highest Bidder ({{ state.current_highest_bid | number }})
+            </ng-container>
+            <ng-container *ngIf="state.current_highest_team_id !== myTeamId && squadFullForMyTeam">
+              🚫 Squad Full (Max {{ tournament.squad_size_max }} Players)
+            </ng-container>
+            <ng-container *ngIf="state.current_highest_team_id !== myTeamId && !squadFullForMyTeam && categoryFullForMyTeam">
+              🚫 {{ categoryName(player.category_id) }} Category Full (Max {{ categoryMaxForCurrentPlayer }})
+            </ng-container>
+            <ng-container *ngIf="state.current_highest_team_id !== myTeamId && !squadFullForMyTeam && !categoryFullForMyTeam && canAffordNextBid">
+              ⚡ Raise Bid to {{ nextBidAmount | number }} →
+            </ng-container>
+            <ng-container *ngIf="state.current_highest_team_id !== myTeamId && !squadFullForMyTeam && !categoryFullForMyTeam && !canAffordNextBid">
+              ⚠️ Exceeds Available Purse (Max Limit: {{ maxAffordableBid | number }})
+            </ng-container>
+          </button>
+
+          <p class="error" *ngIf="rejectionMessage" data-testid="bid-rejected" style="margin-top:12px">{{ rejectionMessage }}</p>
+
+          <!-- Custom raise: bidder-entered increment, must be a multiple of the chosen step -->
+          <div
+            *ngIf="state.current_highest_team_id !== myTeamId && !squadFullForMyTeam && !categoryFullForMyTeam"
+            style="margin-top:14px; background:var(--color-surface-muted); padding:14px 16px; border-radius:var(--radius-sm); border:1px solid var(--color-border)"
+          >
+            <div style="font-size:12px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; margin-bottom:8px">
+              Custom Raise
+            </div>
+            <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap">
+              <label style="flex:1 1 160px">
+                <span style="display:block; font-size:12px; color:var(--color-text-muted); margin-bottom:4px">Raise by (multiples of {{ customBidRoundTo | number }})</span>
+                <input
+                  type="number"
+                  [step]="customBidRoundTo"
+                  min="0"
+                  [(ngModel)]="customBidAmount"
+                  data-testid="custom-bid-amount"
+                  placeholder="e.g. 50000"
+                  style="width:100%; padding:10px; border-radius:var(--radius-sm); border:1px solid var(--color-border); background:var(--color-surface); color:inherit"
+                />
+              </label>
+              <label>
+                <span style="display:block; font-size:12px; color:var(--color-text-muted); margin-bottom:4px">Round to</span>
+                <select
+                  [(ngModel)]="customBidRoundTo"
+                  data-testid="custom-bid-round-to"
+                  style="padding:10px; border-radius:var(--radius-sm); border:1px solid var(--color-border); background:var(--color-surface); color:inherit"
+                >
+                  <option [ngValue]="10000">10,000</option>
+                  <option [ngValue]="100000">100,000</option>
+                </select>
+              </label>
+              <button
+                (click)="placeCustomBid()"
+                [disabled]="!customBidValid || state.status === 'paused'"
+                data-testid="place-custom-bid"
+                class="block-card-cta"
+                style="padding:10px 16px; font-weight:800"
+              >
+                Place Custom Bid
+              </button>
+            </div>
+            <p style="font-size:12.5px; color:var(--color-text-muted); margin-top:8px">
+              Bids to <strong>{{ customBidTarget | number }}</strong> — max allowed {{ maxAffordableBid | number }} (available purse)
+            </p>
+          </div>
+
+          <!-- Bid History log -->
+          <div *ngIf="state.current_player_bid_history?.length" style="margin-top:16px; background:var(--color-surface-muted); padding:12px 16px; border-radius:var(--radius-sm); border:1px solid var(--color-border)">
+            <div style="font-size:12px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; margin-bottom:8px">Live Bidding Log</div>
+            <div style="display:flex; flex-direction:column; gap:6px; max-height:100px; overflow-y:auto">
+              <div *ngFor="let b of state.current_player_bid_history.slice().reverse()" style="font-size:13px; display:flex; justify-content:space-between">
+                <span style="font-weight:700; color:var(--color-accent)">{{ teamName(b.team_id) }}</span>
+                <span style="font-weight:800">raised bid to {{ b.amount | number }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ng-template #waitingForNext>
+      <div class="section">
+        <h2>Waiting for the next player…</h2>
+        <p>Queue remaining: {{ state.player_queue.length }}</p>
+      </div>
+    </ng-template>
+  </ng-container>
+
+  <ng-template #notLive>
+    <ng-container *ngIf="tournament.status === 'completed'; else lobby">
+      <h1>Auction Complete</h1>
+      <div class="section">
+        <a [routerLink]="['/results', tournamentId]" data-testid="view-results-link">View Full Results →</a>
+      </div>
+    </ng-container>
+    <ng-template #lobby>
+      <h1>Auction Lobby</h1>
+      <div class="section">
+        <h2>Waiting for the auctioneer to start the auction…</h2>
+        <p data-testid="lobby-presence-summary">{{ presence?.connected_team_ids?.length ?? 0 }} of {{ teams.length }} team(s) connected</p>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Team</th>
+                <th>Presence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let t of teams" [attr.data-testid]="'lobby-team-' + t.name">
+                <td>{{ t.name }}</td>
+                <td>
+                  <span class="status-badge" [ngClass]="isTeamOnline(t.id) ? 'status-badge--sold' : 'status-badge--unsold'">
+                    {{ isTeamOnline(t.id) ? 'Online' : 'Offline' }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </ng-template>
+  </ng-template>
+
+  <div class="grid-2col">
+    <div class="section" *ngIf="myTeam() as team">
+      <h2>My Team — {{ team.name }}</h2>
+      <div class="stat-row">
+        <div class="stat-tile stat-tile--accent">
+          <div class="stat-tile-label">Purse Remaining</div>
+          <div class="stat-tile-value" data-testid="my-purse-remaining">
+            {{ (myTeamSquad?.purse_remaining ?? team.purse_total) | number }}
+          </div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">Squad Size</div>
+          <div class="stat-tile-value">{{ team.player_ids.length }}</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">Max Affordable Bid</div>
+          <div class="stat-tile-value" data-testid="my-max-affordable-bid">{{ maxAffordableBid | number }}</div>
+        </div>
+      </div>
+      <p style="font-size:11.5px; color:var(--color-text-muted); margin:6px 0 0">
+        Live-updates as your squad's category quotas fill — purse minus what must stay reserved to complete every remaining category.
+      </p>
+      <a [routerLink]="['/team', team.id]" data-testid="go-to-squad">View My Squad →</a>
+    </div>
+
+    <div class="section">
+      <h2>All Teams</h2>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>Squad Size</th>
+              <th *ngFor="let c of categories">{{ c.name }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let t of teams" [attr.data-testid]="'purse-strip-' + t.name">
+              <td><a [routerLink]="['/team', t.id]">{{ t.name }}</a></td>
+              <td>{{ t.player_ids.length }}</td>
+              <td *ngFor="let c of categories" [attr.data-testid]="'category-count-' + t.name + '-' + c.name">
+                {{ teamCategoryCount(t.id, c.id) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
