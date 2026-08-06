@@ -30,6 +30,8 @@ export class LoginComponent {
         this.toast.success('Login successful! Welcome back 👋');
         if (res.role === 'admin') {
           this.router.navigateByUrl('/admin');
+        } else if (res.role === 'player') {
+          this.router.navigateByUrl('/tournaments');
         } else if (res.team_id) {
           this.router.navigate(['/team', res.team_id]);
         } else {

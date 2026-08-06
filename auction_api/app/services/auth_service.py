@@ -8,8 +8,11 @@ from app.auth.jwt_handler import create_access_token
 from app.auth.security import hash_password, verify_password
 from app.data.repositories import user_repo
 from app.models.dtos import LoginRequest, LoginResponse, RegisterRequest
-from app.models.entities import Role, User, utcnow
+from app.models.entities import PlayerRole, Role, User, utcnow
 from app.services.email_service import email_service
+from app.services.validators import is_valid_indian_mobile
+
+_PUBLIC_REGISTER_ROLES = {Role.TEAM_OWNER, Role.PLAYER}
 
 _RESET_TOKEN_TTL = timedelta(hours=1)
 
@@ -28,20 +31,92 @@ class AuthService:
         return LoginResponse(access_token=token, role=user.role, user_id=user.id, team_id=user.team_id)
 
     async def register(self, req: RegisterRequest) -> LoginResponse:
-        """Public self-registration. Creates a team-owner account with no team
-        attached yet — the new user logs in with this account and then
-        redeems a join_code (see team_service.join_authenticated) to attach
-        a specific team."""
-        user = await self.create_user(req.email, req.password, Role.TEAM_OWNER, team_id=None)
+        """Public self-registration. Never trust req.role beyond TEAM_OWNER/PLAYER
+        — a client can never self-register as admin.
+
+        TEAM_OWNER: creates an account with no team attached yet — the new user
+        logs in and then redeems a join_code (team_service.join_authenticated) to
+        attach a specific team.
+
+        PLAYER: creates the person's own profile (name/description/phone/
+        preferred role) directly on the User row. No team/tournament is attached
+        here — that happens per-tournament via player_service.register_self once
+        the account exists."""
+        if req.role not in _PUBLIC_REGISTER_ROLES:
+            raise AuthError("Only team-owner or player accounts can self-register")
+
+        if req.role == Role.PLAYER:
+            if not req.full_name or not req.full_name.strip():
+                raise AuthError("Full name is required to register as a player")
+            if not req.preferred_role:
+                raise AuthError("Player role (WK/BAT/BOWL/AR) is required to register as a player")
+            if req.phone_number and not is_valid_indian_mobile(req.phone_number):
+                raise AuthError(f"Phone number '{req.phone_number}' is not a valid 10-digit Indian mobile number")
+            user = await self.create_user(
+                req.email,
+                req.password,
+                Role.PLAYER,
+                full_name=req.full_name.strip(),
+                description=req.description,
+                phone_number=req.phone_number,
+                preferred_role=req.preferred_role,
+            )
+        else:
+            user = await self.create_user(req.email, req.password, Role.TEAM_OWNER, team_id=None)
+
         token = create_access_token(user.id, user.role, user.team_id)
         return LoginResponse(access_token=token, role=user.role, user_id=user.id, team_id=user.team_id)
 
-    async def create_user(self, email: str, password: str, role: Role, team_id: str | None = None) -> User:
+    async def create_user(
+        self,
+        email: str,
+        password: str,
+        role: Role,
+        team_id: str | None = None,
+        *,
+        full_name: str | None = None,
+        description: str | None = None,
+        phone_number: str | None = None,
+        preferred_role: PlayerRole | None = None,
+    ) -> User:
         users = await user_repo.list_all()
         if any(u.email.lower() == email.lower() for u in users):
             raise AuthError(f"Email {email} is already registered")
-        user = User(email=email, password_hash=hash_password(password), role=role, team_id=team_id)
+        user = User(
+            email=email,
+            password_hash=hash_password(password),
+            role=role,
+            team_id=team_id,
+            full_name=full_name,
+            description=description,
+            phone_number=phone_number,
+            preferred_role=preferred_role,
+        )
         return await user_repo.add(user)
+
+    async def update_profile(
+        self,
+        user_id: str,
+        full_name: str,
+        description: str | None,
+        phone_number: str | None,
+        preferred_role: PlayerRole,
+    ) -> User:
+        """Player self-service profile edit. Does not touch any Player row from a
+        past registration — those stay a snapshot of the profile as it was at
+        registration time (see player_service.register_self)."""
+        user = await user_repo.get(user_id)
+        if user is None:
+            raise AuthError("User not found")
+        if user.role != Role.PLAYER:
+            raise AuthError("Only player accounts have an editable profile")
+        if phone_number and not is_valid_indian_mobile(phone_number):
+            raise AuthError(f"Phone number '{phone_number}' is not a valid 10-digit Indian mobile number")
+        user.full_name = full_name.strip()
+        user.description = description
+        user.phone_number = phone_number
+        user.preferred_role = preferred_role
+        return await user_repo.update(user)
 
     async def request_password_reset(self, email: str) -> None:
         """Works for both admin and team-owner accounts — both are just

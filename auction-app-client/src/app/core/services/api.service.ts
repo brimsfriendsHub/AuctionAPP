@@ -5,7 +5,15 @@ import { Category, Tournament } from '../models/tournament.model';
 import { MaxBidResponse, Team, TeamSquadResponse } from '../models/team.model';
 import { BulkImportResult, Player } from '../models/player.model';
 import { AuctionState } from '../models/auction.model';
-import { LoginResponse, MessageResponse } from '../models/user.model';
+import {
+  LoginResponse,
+  MessageResponse,
+  PlayerDirectoryEntry,
+  PlayerRegistrationEntry,
+  RegisterRequest,
+  UserProfile,
+  UserProfileUpdateRequest,
+} from '../models/user.model';
 import { TournamentResultsResponse } from '../models/results.model';
 
 @Injectable({ providedIn: 'root' })
@@ -13,8 +21,8 @@ export class ApiService {
   constructor(private http: HttpClient) {}
 
   // ---- auth --------------------------------------------------------------
-  register(email: string, password: string): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>('/api/auth/register', { email, password });
+  register(req: RegisterRequest): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>('/api/auth/register', req);
   }
 
   forgotPassword(email: string): Observable<MessageResponse> {
@@ -148,6 +156,49 @@ export class ApiService {
     return this.http.delete<void>(`/api/players/${playerId}`);
   }
 
+  // ---- player self-service (role: player) --------------------------------
+  registerForTournament(tournamentId: string): Observable<Player> {
+    return this.http.post<Player>(`/api/tournaments/${tournamentId}/players/register-self`, {});
+  }
+
+  unregisterFromTournament(tournamentId: string): Observable<void> {
+    return this.http.delete<void>(`/api/tournaments/${tournamentId}/players/register-self`);
+  }
+
+  getMyProfile(): Observable<UserProfile> {
+    return this.http.get<UserProfile>('/api/users/me');
+  }
+
+  updateMyProfile(req: UserProfileUpdateRequest): Observable<UserProfile> {
+    return this.http.put<UserProfile>('/api/users/me', req);
+  }
+
+  uploadMyPhoto(file: File): Observable<UserProfile> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<UserProfile>('/api/users/me/photo', formData);
+  }
+
+  deleteMyPhoto(): Observable<UserProfile> {
+    return this.http.delete<UserProfile>('/api/users/me/photo');
+  }
+
+  getMyRegistrations(): Observable<PlayerRegistrationEntry[]> {
+    return this.http.get<PlayerRegistrationEntry[]>('/api/users/me/registrations');
+  }
+
+  deleteMyAccount(): Observable<void> {
+    return this.http.delete<void>('/api/users/me');
+  }
+
+  // ---- admin: global player directory -------------------------------------
+  getPlayerDirectory(): Observable<{ players: PlayerDirectoryEntry[] }> {
+    return this.http.get<{ players: PlayerDirectoryEntry[] }>('/api/players/directory');
+  }
+
+  deletePlayerAccount(userId: string): Observable<void> {
+    return this.http.delete<void>(`/api/players/directory/${userId}`);
+  }
 
   // ---- results -------------------------------------------------------
   getResults(tournamentId: string): Observable<TournamentResultsResponse> {

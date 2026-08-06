@@ -1,0 +1,92 @@
+<div class="page">
+  <h1>Player Directory</h1>
+  <p style="color:var(--color-text-muted); font-size:14px; margin-top:-8px">
+    Every self-registered player account, across all tournaments. Each player may hold at most 2 active
+    (non-completed) registrations at a time.
+  </p>
+
+  <div class="section" style="padding:14px 18px; margin-bottom:16px">
+    <input
+      type="text"
+      placeholder="🔍 Search by name or email..."
+      [(ngModel)]="searchTerm"
+      name="searchTerm"
+      data-testid="player-directory-search"
+      style="max-width:320px"
+    />
+  </div>
+
+  <div class="table-scroll">
+    <table class="data-table" data-testid="player-directory-table">
+      <thead>
+        <tr>
+          <th>Photo</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Preferred Role</th>
+          <th>Active Registrations</th>
+          <th>Actions</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <ng-container *ngFor="let p of filteredPlayers">
+          <tr class="clickable-row" (click)="toggleExpanded(p.user_id)" [attr.data-testid]="'directory-row-' + p.email">
+            <td>
+              <img *ngIf="p.photo_url" [src]="p.photo_url" [alt]="p.full_name ?? p.email" style="width:32px; height:32px; border-radius:50%; object-fit:cover" />
+              <span *ngIf="!p.photo_url" style="display:inline-block; width:32px; height:32px; border-radius:50%; background:var(--color-surface-muted); text-align:center; line-height:32px">👤</span>
+            </td>
+            <td style="font-weight:700; color:white">{{ p.full_name ?? '—' }}</td>
+            <td>{{ p.email }}</td>
+            <td>{{ p.phone_number ?? '—' }}</td>
+            <td><span class="role-badge" *ngIf="p.preferred_role" [ngClass]="'role-badge--' + p.preferred_role">{{ p.preferred_role }}</span></td>
+            <td>
+              <span class="status-badge" [class.error]="p.active_registration_count >= 2">{{ p.active_registration_count }} / 2</span>
+            </td>
+            <td>
+              <button
+                type="button"
+                style="height:30px; padding:0 10px; font-size:12px; background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3)"
+                [disabled]="deletingUserId === p.user_id"
+                (click)="deletePlayer(p, $event)"
+                [attr.data-testid]="'delete-directory-player-' + p.email"
+              >
+                {{ deletingUserId === p.user_id ? 'Deleting…' : 'Delete' }}
+              </button>
+            </td>
+            <td>{{ expandedUserId === p.user_id ? '▲' : '▼' }}</td>
+          </tr>
+          <tr *ngIf="expandedUserId === p.user_id">
+            <td colspan="8" style="background:var(--color-surface-muted); padding:12px 20px">
+              <p *ngIf="!p.registrations.length" style="color:var(--color-text-muted); margin:0">No tournament registrations yet.</p>
+              <table *ngIf="p.registrations.length" class="data-table" style="min-width:320px">
+                <thead>
+                  <tr>
+                    <th>Tournament</th>
+                    <th>Status</th>
+                    <th>Category</th>
+                    <th>Player Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let r of p.registrations">
+                    <td>{{ r.tournament_name }}</td>
+                    <td><span class="status-badge" [ngClass]="'status-badge--' + r.tournament_status">{{ r.tournament_status }}</span></td>
+                    <td>{{ r.category_id ? r.category_id : 'Pending' }}</td>
+                    <td>{{ r.player_status }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        </ng-container>
+        <tr *ngIf="!filteredPlayers.length">
+          <td colspan="8" style="text-align:center; padding:24px; color:var(--color-text-muted)">
+            No self-registered players found.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

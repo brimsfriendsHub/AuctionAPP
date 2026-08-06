@@ -1,33 +1,18 @@
-import os
-
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
-from google.cloud import storage
 
 from app.auth.dependencies import get_current_user, require_role
 from app.auth.jwt_handler import TokenClaims
-from app.models.dtos import BulkImportResult, PlayerCreateRequest, PlayerUpdateRequest
+from app.data.repositories import user_repo
+from app.models.dtos import BulkImportResult, PlayerCreateRequest, PlayerDirectoryResponse, PlayerUpdateRequest
 from app.models.entities import Player, PlayerStatus, Role, TournamentStatus
+from app.services import photo_storage
 from app.services.player_import_service import player_import_service
 from app.services.player_service import PlayerServiceError, PlayerValidationError, player_service
 from app.services.tournament_service import tournament_service
 
 router = APIRouter(tags=["players"])
 
-GCS_BUCKET_NAME = os.environ.get("GCS_BUCKET_NAME")
-_photo_bucket = storage.Client().bucket(GCS_BUCKET_NAME) if GCS_BUCKET_NAME else None
-
-_ALLOWED_PHOTO_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
-_MIN_PHOTO_BYTES = 250 * 1024
-_MAX_PHOTO_BYTES = 500 * 1024
-
-
-def _photo_object_prefix(player_id: str) -> str:
-    return f"players/{player_id}."
-
-
-def _delete_existing_photo(player_id: str) -> None:
-    for blob in _photo_bucket.list_blobs(prefix=_photo_object_prefix(player_id)):
-        blob.delete()
+_PHOTO_PREFIX = "players"
 
 
 @router.post(
@@ -84,33 +69,12 @@ async def update_player(player_id: str, req: PlayerUpdateRequest) -> Player:
     dependencies=[Depends(require_role(Role.ADMIN))],
 )
 async def upload_player_photo(player_id: str, file: UploadFile) -> Player:
-    ext = _ALLOWED_PHOTO_TYPES.get(file.content_type or "")
-    if ext is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported image type — expected JPEG, PNG, or WebP",
-        )
-
-    content = await file.read()
-    if len(content) < _MIN_PHOTO_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Image is below the 250KB minimum size"
-        )
-    if len(content) > _MAX_PHOTO_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Image exceeds the 500KB maximum size"
-        )
-
     try:
         await player_service.get(player_id)
     except PlayerServiceError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
-    _delete_existing_photo(player_id)
-    blob = _photo_bucket.blob(f"players/{player_id}.{ext}")
-    blob.upload_from_string(content, content_type=file.content_type)
-
-    photo_url = f"https://storage.googleapis.com/{GCS_BUCKET_NAME}/players/{player_id}.{ext}"
+    photo_url = await photo_storage.upload_photo(_PHOTO_PREFIX, player_id, file)
     return await player_service.set_photo(player_id, photo_url)
 
 
@@ -125,7 +89,7 @@ async def delete_player_photo(player_id: str) -> Player:
     except PlayerServiceError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
-    _delete_existing_photo(player_id)
+    photo_storage.delete_existing_photo(_PHOTO_PREFIX, player_id)
     return await player_service.clear_photo(player_id)
 
 
@@ -136,8 +100,66 @@ async def delete_player_photo(player_id: str) -> Player:
 )
 async def delete_player(player_id: str) -> None:
     try:
-        _delete_existing_photo(player_id)
+        photo_storage.delete_existing_photo(_PHOTO_PREFIX, player_id)
         await player_service.delete(player_id)
     except PlayerServiceError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+async def _load_self(claims: TokenClaims):
+    user = await user_repo.get(claims.sub)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    return user
+
+
+@router.post(
+    "/api/tournaments/{tournament_id}/players/register-self",
+    response_model=Player,
+)
+async def register_self(tournament_id: str, claims: TokenClaims = Depends(require_role(Role.PLAYER))) -> Player:
+    user = await _load_self(claims)
+    try:
+        return await player_service.register_self(tournament_id, user)
+    except PlayerValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except PlayerServiceError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/api/tournaments/{tournament_id}/players/register-self",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def unregister_self(tournament_id: str, claims: TokenClaims = Depends(require_role(Role.PLAYER))) -> None:
+    user = await _load_self(claims)
+    try:
+        await player_service.unregister_self(tournament_id, user)
+    except PlayerValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except PlayerServiceError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get(
+    "/api/players/directory",
+    response_model=PlayerDirectoryResponse,
+    dependencies=[Depends(require_role(Role.ADMIN))],
+)
+async def get_player_directory() -> PlayerDirectoryResponse:
+    return PlayerDirectoryResponse(players=await player_service.list_directory())
+
+
+@router.delete(
+    "/api/players/directory/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_role(Role.ADMIN))],
+)
+async def delete_player_account(user_id: str) -> None:
+    try:
+        await player_service.delete_player_account(user_id)
+    except PlayerValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except PlayerServiceError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 

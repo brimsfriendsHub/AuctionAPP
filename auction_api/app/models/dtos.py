@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from app.models.entities import AuctionMode, BidIncrementRule, PlayerRole, PlayerStats, Role
+from app.models.entities import AuctionMode, BidIncrementRule, PlayerRole, PlayerStats, Role, TournamentStatus
 
 
 class LoginRequest(BaseModel):
@@ -22,6 +22,19 @@ class LoginResponse(BaseModel):
 class RegisterRequest(BaseModel):
     email: str
     password: str
+    role: Role = Role.TEAM_OWNER  # public signup only ever allows TEAM_OWNER or PLAYER — never ADMIN
+    # Player-only profile fields — required by AuthService.register() when role == PLAYER.
+    full_name: str | None = None
+    description: str | None = None
+    phone_number: str | None = None
+    preferred_role: PlayerRole | None = None
+
+
+class UserProfileUpdateRequest(BaseModel):
+    full_name: str
+    description: str | None = None
+    phone_number: str | None = None
+    preferred_role: PlayerRole
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -182,3 +195,52 @@ class TournamentResultsResponse(BaseModel):
     main_xi: int
     is_final: bool
     teams: list[TeamResultEntry]
+
+
+class UserProfileResponse(BaseModel):
+    user_id: str
+    email: str
+    role: Role
+    full_name: str | None = None
+    description: str | None = None
+    phone_number: str | None = None
+    preferred_role: PlayerRole | None = None
+    photo_url: str | None = None
+
+
+class PlayerRegistrationEntry(BaseModel):
+    """One row of the logged-in player's own tournament registrations
+    (GET /api/users/me/registrations) — drives Register/Unregister state and the
+    2-active-tournament cap on the tournament-list homepage."""
+
+    tournament_id: str
+    tournament_name: str
+    tournament_status: TournamentStatus
+    player_id: str
+    player_status: str
+    category_id: str | None = None
+    active: bool  # tournament_status != COMPLETED — counts toward the 2-active cap
+
+
+class PlayerDirectoryRegistration(BaseModel):
+    tournament_id: str
+    tournament_name: str
+    tournament_status: TournamentStatus
+    player_id: str
+    player_status: str
+    category_id: str | None = None
+
+
+class PlayerDirectoryEntry(BaseModel):
+    user_id: str
+    email: str
+    full_name: str | None = None
+    phone_number: str | None = None
+    preferred_role: PlayerRole | None = None
+    photo_url: str | None = None
+    active_registration_count: int
+    registrations: list[PlayerDirectoryRegistration]
+
+
+class PlayerDirectoryResponse(BaseModel):
+    players: list[PlayerDirectoryEntry]

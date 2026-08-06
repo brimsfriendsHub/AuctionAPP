@@ -165,6 +165,9 @@
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px">
       <p style="color:var(--color-text-muted); font-size:13.5px; margin:0">
         Select players to queue for the auction. Starting the auction itself happens from the Auction Lobby, once teams have joined.
+        <span *ngIf="pendingCategoryCount > 0" data-testid="pending-category-hint">
+          {{ pendingCategoryCount }} self-registered player(s) still need a category assigned in Player Management before they can be queued.
+        </span>
       </p>
       <label *ngIf="availablePlayers.length" style="cursor:pointer; display:flex; align-items:center; gap:8px; font-weight:700; font-size:13.5px; background:var(--color-surface-muted); padding:6px 12px; border-radius:var(--radius-pill); border:1px solid var(--color-border)" data-testid="select-all-queue-wrapper">
         <input

@@ -6,7 +6,7 @@ import socketio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import auction, auth, players, teams, tournaments
+from app.routers import auction, auth, players, teams, tournaments, users
 from app.services.auth_service import auth_service
 from app.sockets.auction_namespace import sio
 
@@ -29,6 +29,7 @@ fastapi_app.include_router(tournaments.router)
 fastapi_app.include_router(teams.router)
 fastapi_app.include_router(players.router)
 fastapi_app.include_router(auction.router)
+fastapi_app.include_router(users.router)
 
 
 @fastapi_app.on_event("startup")

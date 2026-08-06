@@ -8,10 +8,14 @@
     <a routerLink="/tournaments" routerLinkActive="active">Tournaments</a>
     <a *ngIf="session.role === 'admin'" routerLink="/admin/players" routerLinkActive="active"
       data-testid="nav-players-link">Player Management</a>
+    <a *ngIf="session.role === 'admin'" routerLink="/admin/player-directory" routerLinkActive="active"
+      data-testid="nav-player-directory-link">Player Directory</a>
     <a *ngIf="session.role === 'team_owner' && session.teamId" [routerLink]="['/team', session.teamId]"
       routerLinkActive="active">My Squad</a>
     <a *ngIf="session.role === 'team_owner' && !session.teamId" routerLink="/join" routerLinkActive="active">Join a
       Team</a>
+    <a *ngIf="session.role === 'player'" routerLink="/my-profile" routerLinkActive="active"
+      data-testid="nav-my-profile-link">My Profile</a>
   </nav>
 
   <div class="app-shell-user">

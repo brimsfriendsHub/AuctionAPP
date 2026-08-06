@@ -187,10 +187,15 @@
                     </label>
                   </div>
                 </td>
-                <td style="font-weight:700; color:white">{{ p.name }}</td>
+                <td style="font-weight:700; color:white">
+                  {{ p.name }}
+                  <span *ngIf="!p.is_admin_created" title="Self-registered by the player" style="display:inline-block; margin-left:6px; font-size:10px; font-weight:700; padding:2px 6px; border-radius:10px; background:rgba(59,130,246,0.15); color:#60a5fa">Self-registered</span>
+                </td>
                 <td><span class="role-badge" [ngClass]="'role-badge--' + p.role">{{ p.role }}</span></td>
-                <td><span class="role-badge">{{ categoryName(p.category_id) }}</span></td>
-                <td style="font-weight:700; color:var(--color-accent)">{{ p.base_price | number }}</td>
+                <td>
+                  <span class="role-badge" [class.error]="!p.category_id">{{ categoryName(p.category_id) }}</span>
+                </td>
+                <td style="font-weight:700; color:var(--color-accent)">{{ p.base_price != null ? (p.base_price | number) : '—' }}</td>
                 <td>{{ p.rating ?? '—' }}</td>
                 <td>{{ p.phone_number ?? '—' }}</td>
                 <td><span class="status-badge" [ngClass]="'status-badge--' + p.status">{{ p.status }}</span></td>
@@ -211,6 +216,7 @@
                 </td>
                 <td>
                   <select [(ngModel)]="editForm.category_id" name="editCategory" data-testid="edit-player-category" required>
+                    <option value="" disabled>Choose category…</option>
                     <option *ngFor="let c of categories" [value]="c.id">{{ c.name }}</option>
                   </select>
                 </td>

@@ -45,6 +45,12 @@ export const routes: Routes = [
       import('./admin/player-management/player-management.component').then((m) => m.PlayerManagementComponent),
   },
   {
+    path: 'admin/player-directory',
+    canActivate: [roleGuard('admin')],
+    loadComponent: () =>
+      import('./admin/player-directory/player-directory.component').then((m) => m.PlayerDirectoryComponent),
+  },
+  {
     path: 'admin/:id',
     canActivate: [roleGuard('admin')],
     loadComponent: () =>
@@ -72,5 +78,15 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () =>
       import('./tournament-results/tournament-results.component').then((m) => m.TournamentResultsComponent),
+  },
+  {
+    path: 'profile/photo',
+    canActivate: [roleGuard('player')],
+    loadComponent: () => import('./player/photo-step/photo-step.component').then((m) => m.PhotoStepComponent),
+  },
+  {
+    path: 'my-profile',
+    canActivate: [roleGuard('player')],
+    loadComponent: () => import('./player/my-profile/my-profile.component').then((m) => m.MyProfileComponent),
   },
 ];

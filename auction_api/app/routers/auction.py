@@ -28,6 +28,17 @@ async def set_queue(tournament_id: str, req: SetQueueRequest) -> AuctionState:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Queue may only contain players currently in 'available' status for this tournament",
         )
+    # Self-registered players start with no category assigned (category_id=None)
+    # and must not reach the bidding code path (place_bid does arithmetic on
+    # base_price, which is only guaranteed non-null once an admin categorizes
+    # them via the normal PUT /api/players/{id} update). Admin-created players
+    # always have a category, so this is a no-op for the existing flow.
+    uncategorized = {p.id: p.name for p in available if p.id in req.player_ids and p.category_id is None}
+    if uncategorized:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"These players have no category assigned yet and can't be queued: {', '.join(uncategorized.values())}",
+        )
     return await auction_state_manager.set_queue(tournament_id, req.player_ids)
 
 

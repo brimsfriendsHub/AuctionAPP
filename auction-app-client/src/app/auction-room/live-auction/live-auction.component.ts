@@ -138,7 +138,7 @@ export class LiveAuctionComponent implements OnInit, OnDestroy {
     return this.teams.find((t) => t.id === this.myTeamId) ?? null;
   }
 
-  categoryName(id: string): string {
+  categoryName(id: string | null): string {
     return this.categories.find((c) => c.id === id)?.name ?? '';
   }
 
@@ -153,7 +153,7 @@ export class LiveAuctionComponent implements OnInit, OnDestroy {
   get nextBidAmount(): number {
     if (!this.currentPlayer || !this.state) return 0;
     const current = this.state.current_highest_bid;
-    if (current <= 0) return this.currentPlayer.base_price;
+    if (current <= 0) return this.currentPlayer.base_price ?? 0;
     const ladder = this.tournament?.increment_ladder?.length
       ? this.tournament.increment_ladder
       : [
@@ -195,14 +195,14 @@ export class LiveAuctionComponent implements OnInit, OnDestroy {
    * means no cap was configured for that category (unlimited), mirroring the server's
    * RosterRulesEngine.has_category_capacity semantics exactly. */
   get categoryMaxForCurrentPlayer(): number | undefined {
-    if (!this.currentPlayer || !this.tournament) return undefined;
+    if (!this.currentPlayer?.category_id || !this.tournament) return undefined;
     return this.tournament.category_max_counts[this.currentPlayer.category_id];
   }
 
   /** True once my team has already filled its cap for the current player's category —
    * bidding must be blocked regardless of purse, mirroring the server-side rule. */
   get categoryFullForMyTeam(): boolean {
-    if (!this.currentPlayer || !this.myTeamId) return false;
+    if (!this.currentPlayer?.category_id || !this.myTeamId) return false;
     const maxForCategory = this.categoryMaxForCurrentPlayer;
     if (maxForCategory === undefined || maxForCategory === null) return false;
     return this.teamCategoryCount(this.myTeamId, this.currentPlayer.category_id) >= maxForCategory;
@@ -224,7 +224,7 @@ export class LiveAuctionComponent implements OnInit, OnDestroy {
   /** The absolute bid that gets placed: current highest bid (or base price) + the custom raise. */
   get customBidTarget(): number {
     if (!this.currentPlayer || !this.state) return 0;
-    const base = this.state.current_highest_bid > 0 ? this.state.current_highest_bid : this.currentPlayer.base_price;
+    const base = this.state.current_highest_bid > 0 ? this.state.current_highest_bid : this.currentPlayer.base_price ?? 0;
     return base + this.roundedCustomRaise;
   }
 

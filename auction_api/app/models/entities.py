@@ -27,6 +27,7 @@ def generate_join_code(length: int = 6) -> str:
 class Role(StrEnum):
     ADMIN = "admin"
     TEAM_OWNER = "team_owner"
+    PLAYER = "player"
 
 
 class TournamentStatus(StrEnum):
@@ -134,10 +135,19 @@ class PlayerStats(BaseModel):
 class Player(BaseModel):
     id: str = Field(default_factory=new_id)
     tournament_id: str
+    # `id` identifies this one tournament-registration row (used in photo storage
+    # keys, sold_to_team_id references, queue/bid ids, etc.) — it is NOT the same
+    # thing as `user_id` below: a single person can hold up to two concurrent
+    # Player rows (one per tournament, per the 2-active-registration cap), each
+    # with its own `id` but the same `user_id`. `user_id` is what lets
+    # register_self/unregister_self and the cap check find "all of this person's
+    # rows" across tournaments; `id` alone can't do that.
+    user_id: str | None = None  # set only for self-registered players; links back to the owning User
+    is_admin_created: bool = True  # False only for rows created via register_self — the provenance flag
     name: str
-    category_id: str
+    category_id: str | None = None  # None = pending admin category assignment (self-registered, not yet gradeable)
     role: PlayerRole = PlayerRole.BAT
-    base_price: float
+    base_price: float | None = None  # None alongside category_id — derived once admin assigns a category
     status: PlayerStatus = PlayerStatus.AVAILABLE
     sold_to_team_id: str | None = None
     sold_price: float | None = None
@@ -156,6 +166,13 @@ class User(BaseModel):
     team_id: str | None = None
     reset_token: str | None = None
     reset_token_expires_at: datetime | None = None
+    # Profile fields — populated only for role == PLAYER, snapshotted onto each
+    # self-registered Player row at registration time (see player_service.register_self).
+    full_name: str | None = None
+    description: str | None = None
+    phone_number: str | None = None
+    preferred_role: PlayerRole | None = None
+    photo_url: str | None = None
     row_version: int = 1
 
 

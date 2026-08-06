@@ -4,6 +4,18 @@
     <p style="font-size:13px; color:var(--color-text-muted); margin-top:-8px">
       Sign up first, then redeem your tournament's join code to attach your team.
     </p>
+
+    <div class="account-type-toggle" role="radiogroup" aria-label="Account type" style="display:flex; gap:8px; margin-bottom:4px">
+      <label style="flex:1; display:flex; align-items:center; gap:6px; font-weight:normal">
+        <input type="radio" name="accountType" value="team_owner" [(ngModel)]="accountType" data-testid="signup-type-bidder" />
+        Bidder
+      </label>
+      <label style="flex:1; display:flex; align-items:center; gap:6px; font-weight:normal">
+        <input type="radio" name="accountType" value="player" [(ngModel)]="accountType" data-testid="signup-type-player" />
+        Player
+      </label>
+    </div>
+
     <label>
       Email
       <input type="email" name="email" [(ngModel)]="email" data-testid="signup-email" required />
@@ -29,6 +41,29 @@
         </button>
       </div>
     </label>
+
+    <ng-container *ngIf="accountType === 'player'">
+      <label>
+        Full Name
+        <input type="text" name="fullName" [(ngModel)]="fullName" data-testid="signup-full-name" required />
+      </label>
+      <label>
+        Description <span style="font-weight:normal; color:var(--color-text-muted)">(optional)</span>
+        <textarea name="description" [(ngModel)]="description" rows="2" data-testid="signup-description"></textarea>
+      </label>
+      <label>
+        Phone Number <span style="font-weight:normal; color:var(--color-text-muted)">(optional)</span>
+        <input type="tel" name="phoneNumber" [(ngModel)]="phoneNumber" data-testid="signup-phone" />
+      </label>
+      <label>
+        Player Role
+        <select name="preferredRole" [(ngModel)]="preferredRole" data-testid="signup-player-role" required>
+          <option value="" disabled>Select a role</option>
+          <option *ngFor="let r of playerRoles" [value]="r">{{ r }}</option>
+        </select>
+      </label>
+    </ng-container>
+
     <button type="submit" data-testid="signup-submit" [disabled]="submitting">
       {{ submitting ? 'Creating…' : 'Create Account' }}
     </button>

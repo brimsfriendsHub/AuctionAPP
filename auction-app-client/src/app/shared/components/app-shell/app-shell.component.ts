@@ -15,11 +15,16 @@ export class AppShellComponent {
 
   get initials(): string {
     const role = this.auth.session?.role;
-    return role === 'admin' ? 'AD' : 'TM';
+    if (role === 'admin') return 'AD';
+    if (role === 'player') return 'PL';
+    return 'TM';
   }
 
   get roleLabel(): string {
-    return this.auth.session?.role === 'admin' ? 'Admin' : 'Team Owner';
+    const role = this.auth.session?.role;
+    if (role === 'admin') return 'Admin';
+    if (role === 'player') return 'Player';
+    return 'Team Owner';
   }
 
   logout(): void {

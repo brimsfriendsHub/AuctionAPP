@@ -58,6 +58,10 @@ export class JoinComponent implements OnInit {
     return this.auth.session?.role === 'admin';
   }
 
+  get isPlayerBlocked(): boolean {
+    return this.auth.session?.role === 'player';
+  }
+
   get alreadyLinkedTeamId(): string | null {
     const session = this.auth.session;
     return session && session.role === 'team_owner' && session.teamId ? session.teamId : null;

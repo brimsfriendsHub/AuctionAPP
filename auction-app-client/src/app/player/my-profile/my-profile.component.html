@@ -1,0 +1,85 @@
+<div class="page">
+  <h1>My Profile</h1>
+
+  <div *ngIf="profile" class="section" style="max-width:520px">
+    <div style="display:flex; flex-direction:column; align-items:center; gap:10px; margin-bottom:16px">
+      <img
+        *ngIf="profile.photo_url"
+        [src]="profile.photo_url"
+        alt="Profile photo"
+        style="width:100px; height:100px; border-radius:50%; object-fit:cover; border:2px solid var(--color-border)"
+      />
+      <div *ngIf="!profile.photo_url" style="width:100px; height:100px; border-radius:50%; background:var(--color-surface-muted); display:flex; align-items:center; justify-content:center; font-size:32px">
+        👤
+      </div>
+      <div style="display:flex; gap:10px">
+        <label style="cursor:pointer">
+          <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" (change)="onPhotoFileSelected($event)" data-testid="my-profile-photo-file" />
+          <span class="link-button">{{ uploadingPhoto ? 'Uploading…' : profile.photo_url ? 'Change photo' : 'Add photo' }}</span>
+        </label>
+        <button *ngIf="profile.photo_url" type="button" (click)="removePhoto()" style="height:26px; padding:0 10px; font-size:12px; background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3)">
+          Remove
+        </button>
+      </div>
+    </div>
+
+    <form (ngSubmit)="save()" style="display:flex; flex-direction:column; gap:12px">
+      <label>
+        Email
+        <input type="email" [value]="profile.email" disabled style="opacity:0.6" />
+      </label>
+      <label>
+        Full Name
+        <input type="text" [(ngModel)]="fullName" name="fullName" data-testid="my-profile-full-name" required />
+      </label>
+      <label>
+        Description
+        <textarea [(ngModel)]="description" name="description" rows="2" data-testid="my-profile-description"></textarea>
+      </label>
+      <label>
+        Phone Number
+        <input type="tel" [(ngModel)]="phoneNumber" name="phoneNumber" data-testid="my-profile-phone" />
+      </label>
+      <label>
+        Player Role
+        <select [(ngModel)]="preferredRole" name="preferredRole" data-testid="my-profile-role" required>
+          <option value="" disabled>Select a role</option>
+          <option *ngFor="let r of roles" [value]="r">{{ r }}</option>
+        </select>
+      </label>
+      <p class="error" *ngIf="errorMessage" data-testid="my-profile-error">{{ errorMessage }}</p>
+      <button type="submit" data-testid="my-profile-save" [disabled]="saving">
+        {{ saving ? 'Saving…' : 'Save Changes' }}
+      </button>
+    </form>
+  </div>
+
+  <div class="section" style="max-width:520px; margin-top:20px" *ngIf="registrations.length">
+    <h2>My Tournament Registrations</h2>
+    <ul class="chip-list" style="gap:10px">
+      <li *ngFor="let r of registrations" style="background:var(--color-surface-muted); border:1px solid var(--color-border); padding:8px 14px; border-radius:var(--radius-pill)">
+        {{ r.tournament_name }}
+        <span class="status-badge" [ngClass]="'status-badge--' + r.tournament_status" style="margin-left:6px">{{ r.tournament_status }}</span>
+        <span *ngIf="!r.category_id" style="margin-left:6px; font-size:11px; color:var(--color-text-muted)">(awaiting category)</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="section" style="max-width:520px; margin-top:20px; border-color:rgba(239,68,68,0.3)" *ngIf="profile">
+    <h2 style="color:#ef4444">Danger Zone</h2>
+    <p style="font-size:13px; color:var(--color-text-muted)">
+      Permanently deletes your account and every tournament registration you hold. Blocked if you've already
+      been sold or are currently up for auction in any tournament — unregister from those first, or wait for
+      them to complete.
+    </p>
+    <button
+      type="button"
+      (click)="deleteAccount()"
+      [disabled]="deleting"
+      data-testid="my-profile-delete-account"
+      style="background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3)"
+    >
+      {{ deleting ? 'Deleting…' : 'Delete My Account' }}
+    </button>
+  </div>
+</div>

@@ -141,7 +141,7 @@ export class AuctionControlComponent implements OnInit, OnDestroy {
     return this.teams.find((t) => t.id === id)?.name ?? id;
   }
 
-  categoryName(id: string): string {
+  categoryName(id: string | null): string {
     return this.categories.find((c) => c.id === id)?.name ?? '';
   }
 

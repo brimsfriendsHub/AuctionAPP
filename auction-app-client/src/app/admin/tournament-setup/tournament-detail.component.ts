@@ -103,8 +103,18 @@ export class TournamentDetailComponent implements OnInit {
     });
   }
 
+  pendingCategoryCount = 0;
+
   refreshAvailablePlayers(): void {
-    this.api.listPlayers(this.tournamentId, 'available').subscribe((p) => (this.availablePlayers = p));
+    this.api.listPlayers(this.tournamentId, 'available').subscribe((p) => {
+      // Self-registered players start with no category assigned — the server
+      // rejects queuing them (PUT /auction/queue), so keep them out of the
+      // queue-builder pool entirely rather than letting the checkbox
+      // selection fail on save. Assign their category from Player Management
+      // first, and they'll show up here on the next refresh.
+      this.availablePlayers = p.filter((player) => player.category_id != null);
+      this.pendingCategoryCount = p.length - this.availablePlayers.length;
+    });
   }
 
   refreshQueueSelection(): void {

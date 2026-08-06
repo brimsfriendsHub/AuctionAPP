@@ -18,10 +18,12 @@ export interface PlayerStats {
 export interface Player {
   id: string;
   tournament_id: string;
+  user_id: string | null; // set only for self-registered players; links back to the account
+  is_admin_created: boolean; // false only for register_self rows — provenance flag, distinct from user_id
   name: string;
-  category_id: string;
+  category_id: string | null; // null = pending admin category assignment (self-registered, not yet gradeable)
   role: PlayerRole;
-  base_price: number;
+  base_price: number | null; // null alongside category_id, until an admin assigns a category
   status: PlayerStatus;
   sold_to_team_id: string | null;
   sold_price: number | null;

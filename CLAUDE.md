@@ -28,8 +28,14 @@ the latter with uvicorn will serve HTTP but silently drop all `/socket.io` traff
 There is no test suite yet (`auction_api/tests/` is empty) and no lint config — `pytest`, `pytest-asyncio`, and
 `httpx` are installed as dependencies for when tests are added.
 
-A bootstrap admin (`admin@auction.local` / `admin123`) is auto-created on every server startup if no admin user
-exists yet (`auth_service.ensure_bootstrap_admin()`, called from `main.py`'s startup hook) — this isn't limited to
+Backend config is env-var driven with hardcoded dev-safe fallbacks baked into the source (see
+`backend.env.example` for the full list — `JWT_SECRET_KEY`, `ALLOWED_ORIGINS`, `BOOTSTRAP_ADMIN_EMAIL`/
+`BOOTSTRAP_ADMIN_PASSWORD`, `EXTRA_BOOTSTRAP_ADMINS`, `GCS_BUCKET_NAME`, `SMTP_*`/`EMAIL_FROM`/`SUPPORT_EMAIL`,
+`FRONTEND_BASE_URL`). None of these need to be set for local dev — `uvicorn` runs fine on the fallbacks — except
+`GCS_BUCKET_NAME` plus real GCP credentials, without which player-photo upload will fail (see Persistence below).
+A bootstrap admin (`admin@auction.local` / `admin123` by default, or whatever `BOOTSTRAP_ADMIN_EMAIL`/
+`_PASSWORD`/`EXTRA_BOOTSTRAP_ADMINS` specify) is created for any of those emails missing a user on every server
+startup (`auth_service.ensure_bootstrap_admin()`, called from `main.py`'s startup hook) — this isn't limited to
 the demo scripts below.
 
 Demo/seed data scripts (destructive — they overwrite `app_data/*.json`):
@@ -63,11 +69,11 @@ concurrent writes to the same file can't interleave/corrupt it — but different
 
 Optimistic-concurrency `row_version` is bumped on every `JsonRepository.update()`.
 
-Player photos are the one exception to JSON-only persistence: they're stored as files under
-`auction_api/app/media/players/` and served via `StaticFiles` at `/media` (see `routers/players.py`).
-
-All config (JWT secret, CORS origins, media path) is hardcoded in source — there's no `.env`/environment-based
-config layer to look for.
+Player photos are the one exception to JSON-only persistence: `routers/players.py` uploads them straight to a
+Google Cloud Storage bucket (`GCS_BUCKET_NAME`, via `google-cloud-storage`) and stores the resulting public
+`storage.googleapis.com` URL on `Player.photo_url` — the backend never touches the bytes again after upload.
+`auction_api/app/media/players/` and the `/media` proxy entry in `proxy.conf.json` are leftovers from an earlier
+local-disk-plus-`StaticFiles` implementation; nothing mounts or serves `/media` anymore, so treat both as dead.
 
 ### Live auction: in-memory authority, JSON as snapshot
 
@@ -114,14 +120,25 @@ point with this namespace — components never touch `socket.io-client` directly
 
 ### Auth
 
-JWT-based (`auction_api/app/auth/jwt_handler.py`), single static dev secret (`SECRET_KEY`, explicitly marked
-MVP-only, no rotation). Claims carry `sub` (user id), `role`, and `team_id`. `auction_api/app/auth/dependencies.py`
-exposes `get_current_user` and `require_role(*roles)` as FastAPI dependencies for REST routes; the Socket.IO
-namespace decodes the same token independently at connect time. Two roles only: `admin` and `team_owner`
-(`Role` enum in `models/entities.py`). Team owners join a tournament via a `join_code` on the `Team` entity.
+JWT-based (`auction_api/app/auth/jwt_handler.py`), secret from `JWT_SECRET_KEY` falling back to a static dev value
+(explicitly marked MVP-only, no rotation). Claims carry `sub` (user id), `role`, and `team_id`.
+`auction_api/app/auth/dependencies.py` exposes `get_current_user` and `require_role(*roles)` as FastAPI
+dependencies for REST routes; the Socket.IO namespace decodes the same token independently at connect time. Two
+roles only: `admin` and `team_owner` (`Role` enum in `models/entities.py`). Team owners join a tournament via a
+`join_code` on the `Team` entity — either self-service (`POST /api/auth/register` creates a team-less team-owner
+account, then `POST /api/teams/join-authenticated` redeems the code) or by clicking the link/code in an invite
+email sent via `email_service.send_team_invitation` (`team_service`).
 
-CORS in `main.py` allows `"*"` alongside explicit `localhost` origins with `allow_credentials=True` — a likely
-leftover from dev debugging rather than an intentional prod setting; tighten this before any non-local deployment.
+Password reset (`auth_service.request_password_reset`/`reset_password`) is a token-in-email flow: a random token
+with a 1-hour expiry is stashed on the `User` row (`reset_token`/`reset_token_expires_at`), emailed as a
+`FRONTEND_BASE_URL/reset-password?token=...` link, and `/api/auth/forgot-password` always returns the same
+response regardless of whether the email exists, to avoid account enumeration. `email_service.py` is a thin SMTP
+wrapper (stdlib `smtplib`) configured entirely by `SMTP_*`/`EMAIL_FROM`/`SUPPORT_EMAIL` env vars — with none set,
+sends are logged and no-op rather than erroring, so auth/registration still works locally without SMTP.
+
+CORS origins in `main.py` come from `ALLOWED_ORIGINS` (comma-separated), falling back to `localhost`/`127.0.0.1:4200`
+only — `allow_credentials=True` alongside a real allowlist, no wildcard `"*"` in current source. Production
+deploys must still set `ALLOWED_ORIGINS` explicitly (see `backend.env.example`), since the fallback is dev-only.
 
 ### Models
 
@@ -142,6 +159,19 @@ above it (enforced server-side in `player_service.py` and `player_import_service
 Standalone Angular components (no NgModules), lazy-loaded per route in `app.routes.ts`. Route groups mirror the
 domain: `admin/*` (tournament/category/player/team management + auction control, `roleGuard('admin')`),
 `auction-room/live-auction` (the live bidding room, `authGuard`), `team-dashboard/my-squad`, `tournament-results`,
-and `auth/*` (login/signup/join-by-code). `core/services/api.service.ts` wraps all REST calls;
-`core/services/auction-socket.service.ts` wraps the Socket.IO namespace; `core/interceptors/auth.interceptor.ts`
-attaches the JWT to outgoing HTTP requests.
+and `auth/*` (login/signup/join/forgot-password/reset-password). `core/services/api.service.ts` wraps all REST
+calls; `core/services/auction-socket.service.ts` wraps the Socket.IO namespace;
+`core/interceptors/auth.interceptor.ts` attaches the JWT to outgoing HTTP requests.
+
+`src/environments/environment.ts`/`environment.prod.ts` hold `apiUrl` — empty in dev (requests go through the
+`ng serve` proxy to same-origin), an absolute backend URL in the prod build (requests bypass the proxy entirely,
+so prod's `ALLOWED_ORIGINS` on the backend must include the deployed frontend origin).
+
+### Deployment topology
+
+Production is three containers behind Caddy, wired by the root `docker-compose.yml`: `caddy` (TLS + reverse proxy
+on 80/443, `Caddyfile` driven by a `DOMAIN` env var) → `frontend` (built Angular app) and `backend` (the FastAPI/
+Socket.IO app), with `backend`'s `app_data/` on a named volume for persistence across container restarts. Backend
+secrets live in a git-ignored `backend.env` (`backend.env.example` is the checked-in template) — never populate
+that file with real credentials in a way that could get committed. `auction_api/deploy/` (also git-ignored) holds
+deploy-time artifacts (built image tarball, seed data, a real `backend.env`) and isn't part of the app itself.

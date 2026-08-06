@@ -53,7 +53,7 @@ export class PlayerManagementComponent implements OnInit {
   editingId: string | null = null;
   editForm: {
     name: string;
-    category_id: string;
+    category_id: string; // '' = not yet chosen — required before saving
     role: PlayerRole;
     base_price: number;
     rating: number | null;
@@ -113,7 +113,8 @@ export class PlayerManagementComponent implements OnInit {
     });
   }
 
-  categoryName(id: string): string {
+  categoryName(id: string | null): string {
+    if (!id) return 'No category yet';
     return this.categories.find((c) => c.id === id)?.name ?? id;
   }
 
@@ -240,9 +241,12 @@ export class PlayerManagementComponent implements OnInit {
     this.editingId = p.id;
     this.editForm = {
       name: p.name,
-      category_id: p.category_id,
+      // A self-registered player arrives with no category yet — leave the
+      // dropdown unselected (not defaulted) so choosing one is the deliberate
+      // act of assigning their category, same as it always has been on create.
+      category_id: p.category_id ?? '',
       role: p.role,
-      base_price: p.base_price,
+      base_price: p.base_price ?? 0,
       rating: p.rating,
       phone_number: p.phone_number,
     };
@@ -254,7 +258,12 @@ export class PlayerManagementComponent implements OnInit {
   }
 
   saveEdit(p: Player): void {
-    if (!this.editForm || !this.editForm.name.trim() || !this.editForm.category_id || !this.editForm.role || !this.editForm.base_price) return;
+    if (!this.editForm || !this.editForm.name.trim() || !this.editForm.role) return;
+    if (!this.editForm.category_id) {
+      this.toast.error('Choose a category before saving — this assigns the player to the auction');
+      return;
+    }
+    if (!this.editForm.base_price) return;
     const floor = this.categoryFloor(this.editForm.category_id);
     if (this.editForm.base_price < floor) {
       this.toast.error(`Base price must be at least ${floor} for "${this.categoryName(this.editForm.category_id)}"`);
